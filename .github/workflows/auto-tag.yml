@@ -9,7 +9,290 @@ on:
   workflow_dispatch:
 
 permissions:
+  contents: writename: Automatické tagy fotiek
+
+# Spustí sa vždy, keď pridáš alebo zmeníš fotky v priečinku photos.
+# Dá sa spustiť aj ručne: záložka Actions -> Automatické tagy fotiek -> Run workflow.
+on:
+  push:
+    paths:
+      - "photos/**"
+  workflow_dispatch:
+
+permissions:
   contents: write
+
+jobs:
+  tag:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Uloženie modelu (aby sa nesťahoval zakaždým)
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/huggingface
+          key: hf-clip-vit-b32
+
+      - name: Inštalácia
+        run: |
+          pip install torch --index-url https://download.pytorch.org/whl/cpu
+          pip install transformers pillow
+
+      - name: Rozpoznanie nových fotiek
+        run: |
+          python - <<'PY'
+          import colorsys, json, os, sys
+          import torch
+          from PIL import Image
+          from transformers import CLIPModel, CLIPProcessor
+
+          Image.MAX_IMAGE_PIXELS = None
+          FOLDER = "photos"
+          TAGS_FILE = "tags.json"
+          EXT = (".jpg", ".jpeg", ".png", ".webp", ".gif", ".avif")
+
+          # ---------------------------------------------------------------
+          # 1) PREDMETY A VECI NA FOTKE
+          # (slovenské slová, anglické slová, popis pre model)
+          # Sem môžeš kedykoľvek pridať ďalšie riadky.
+          # ---------------------------------------------------------------
+          LABELS = [
+              # stavby a ich časti
+              ("budova", "building", "a building"),
+              ("dom domček", "house", "a house"),
+              ("panelák bytovka", "apartment block", "an apartment block"),
+              ("architektúra", "architecture", "architecture"),
+              ("okno", "window", "a window"),
+              ("dvere", "door", "a door"),
+              ("brána", "gate", "a gate"),
+              ("strecha", "roof", "a roof"),
+              ("komín", "chimney", "a chimney"),
+              ("omietka stena", "plaster wall", "a plastered wall"),
+              ("múr", "stone wall", "a stone wall"),
+              ("tehla tehly", "brick", "a brick wall"),
+              ("betón", "concrete", "concrete"),
+              ("fasáda", "facade", "a building facade"),
+              ("balkón", "balcony", "a balcony"),
+              ("schody", "stairs", "stairs"),
+              ("veža", "tower", "a tower"),
+              ("stĺp", "column pillar", "a column"),
+              ("oblúk", "arch", "an arch"),
+              ("plot", "fence", "a fence"),
+              ("most", "bridge", "a bridge"),
+              ("kostol", "church", "a church"),
+              ("hrad zámok", "castle", "a castle"),
+              ("pamätník socha", "statue monument", "a statue"),
+              ("fontána", "fountain", "a fountain"),
+              ("nádvorie", "courtyard", "a courtyard"),
+              ("interiér miestnosť", "interior room", "an indoor room"),
+              ("kuchyňa", "kitchen", "a kitchen"),
+              ("izba posteľ", "bedroom", "a bedroom"),
+              ("stôl", "table", "a table"),
+              ("stolička", "chair", "a chair"),
+              ("lampa svetlo", "lamp light", "a lamp"),
+              ("graffiti", "graffiti", "graffiti on a wall"),
+              ("nápis text", "sign text", "a sign with text"),
+              # mesto a doprava
+              ("mesto", "city", "a city"),
+              ("ulica", "street", "a street"),
+              ("cesta", "road", "a road"),
+              ("chodník", "sidewalk", "a sidewalk"),
+              ("námestie", "square", "a town square"),
+              ("lavička", "bench", "a bench"),
+              ("auto", "car", "a car"),
+              ("autobus", "bus", "a bus"),
+              ("vlak", "train", "a train"),
+              ("električka", "tram", "a tram"),
+              ("bicykel", "bicycle", "a bicycle"),
+              ("motorka", "motorcycle", "a motorcycle"),
+              ("loď", "boat ship", "a boat"),
+              ("lietadlo", "airplane", "an airplane"),
+              # príroda
+              ("príroda", "nature", "a natural landscape"),
+              ("hory", "mountains", "mountains"),
+              ("skala kameň", "rock stone", "rocks"),
+              ("kopec lúka", "hill meadow", "a grassy hill"),
+              ("tráva", "grass", "grass"),
+              ("pole", "field", "a field"),
+              ("les", "forest", "a forest"),
+              ("strom", "tree", "a tree"),
+              ("lístie", "leaves", "leaves"),
+              ("kvet", "flower", "a flower"),
+              ("more", "sea", "the sea"),
+              ("pláž piesok", "beach sand", "a sandy beach"),
+              ("jazero", "lake", "a lake"),
+              ("rieka potok", "river stream", "a river"),
+              ("vodopád", "waterfall", "a waterfall"),
+              ("voda", "water", "water"),
+              ("obloha", "sky", "a blue sky"),
+              ("mraky", "clouds", "clouds"),
+              ("slnko", "sun", "the sun"),
+              ("západ slnka", "sunset", "a sunset"),
+              ("východ slnka", "sunrise", "a sunrise"),
+              ("hmla", "fog", "fog"),
+              ("dážď", "rain", "rain"),
+              ("sneh zima", "snow winter", "snow"),
+              ("jeseň", "autumn", "autumn leaves"),
+              ("noc", "night", "a night scene"),
+              ("hviezdy", "stars", "stars in the night sky"),
+              ("mesiac", "moon", "the moon"),
+              ("oheň", "fire", "a fire"),
+              # ľudia
+              ("človek", "person", "a person"),
+              ("muž", "man", "a man"),
+              ("žena", "woman", "a woman"),
+              ("dieťa", "child", "a child"),
+              ("portrét tvár", "portrait face", "a portrait of a face"),
+              ("skupina ľudí", "group people", "a group of people"),
+              ("dav", "crowd", "a crowd"),
+              # zvieratá
+              ("zviera", "animal", "an animal"),
+              ("pes", "dog", "a dog"),
+              ("mačka", "cat", "a cat"),
+              ("kôň", "horse", "a horse"),
+              ("krava", "cow", "a cow"),
+              ("vták", "bird", "a bird"),
+              ("ryba", "fish", "a fish"),
+              ("motýľ hmyz", "butterfly insect", "an insect"),
+              # jedlo a veci
+              ("jedlo", "food", "food"),
+              ("ovocie", "fruit", "fruit"),
+              ("zelenina", "vegetables", "vegetables"),
+              ("koláč dezert", "cake dessert", "a cake"),
+              ("pizza", "pizza", "a pizza"),
+              ("čokoláda", "chocolate", "chocolate"),
+              ("zmrzlina", "ice cream", "ice cream"),
+              ("káva", "coffee", "a cup of coffee"),
+              ("nápoj", "drink", "a drink"),
+              ("pohár fľaša", "glass bottle", "a bottle"),
+              ("kniha", "book", "a book"),
+              ("počítač", "computer", "a computer"),
+              ("telefón", "phone", "a phone"),
+              ("hudobný nástroj", "instrument", "a musical instrument"),
+              ("koncert", "concert", "a concert"),
+              ("šport", "sport", "a sport"),
+              ("hračka", "toy", "a toy"),
+              ("vianoce", "christmas", "a christmas decoration"),
+              ("ohňostroj", "fireworks", "fireworks"),
+              ("obraz umenie", "painting art", "a painting"),
+              ("vzor textúra", "pattern texture", "a texture or pattern"),
+          ]
+          MAX_TAGS = 8     # najviac toľko vecí na jednu fotku
+          MIN_TAGS = 3     # aspoň toľko vecí sa vždy pridá
+          MARGIN = 3.0     # pridá sa všetko, čo je blízko najlepšej zhody (menšie číslo = menej tagov)
+
+          # ---------------------------------------------------------------
+          # 2) FARBY (počítajú sa z pixelov, model netreba)
+          # ---------------------------------------------------------------
+          COLOR_MIN_SHARE = 0.18   # farba sa pridá, ak zaberá aspoň 18 % fotky
+
+          def color_name(r, g, b):
+              h, s, v = colorsys.rgb_to_hsv(r / 255, g / 255, b / 255)
+              hd = h * 360
+              if v < 0.16:
+                  return "čierna black"
+              if s < 0.12:
+                  if v > 0.85:
+                      return "biela white"
+                  return "sivá gray grey"
+              if s < 0.18 and v > 0.85:
+                  return "biela white"
+              if hd < 15 or hd >= 345:
+                  if s < 0.45 and v > 0.7:
+                      return "ružová pink"
+                  if v < 0.45:
+                      return "hnedá brown"
+                  return "červená red"
+              if hd < 40:
+                  if v < 0.62:
+                      return "hnedá brown"
+                  if s < 0.35 and v > 0.7:
+                      return "béžová beige"
+                  return "oranžová orange"
+              if hd < 70:
+                  if v < 0.55:
+                      return "hnedá brown"
+                  return "žltá yellow"
+              if hd < 165:
+                  return "zelená green"
+              if hd < 200:
+                  return "tyrkysová turquoise"
+              if hd < 260:
+                  return "modrá blue"
+              if hd < 300:
+                  return "fialová purple"
+              return "ružová pink"
+
+          def colors_of(img):
+              small = img.resize((64, 64))
+              counts = {}
+              px = list(small.getdata())
+              for (r, g, b) in px:
+                  n = color_name(r, g, b)
+                  counts[n] = counts.get(n, 0) + 1
+              total = len(px)
+              ranked = sorted(counts.items(), key=lambda kv: -kv[1])
+              out = [n for n, c in ranked if c / total >= COLOR_MIN_SHARE]
+              return out or [ranked[0][0]]
+
+          # ---------------------------------------------------------------
+          tags = {}
+          if os.path.exists(TAGS_FILE):
+              try:
+                  with open(TAGS_FILE, encoding="utf-8") as f:
+                      tags = json.load(f)
+              except Exception as e:
+                  print("tags.json je poškodený, nič neprepisujem:", e)
+                  sys.exit(1)
+
+          todo = [n for n in sorted(os.listdir(FOLDER))
+                  if n.lower().endswith(EXT) and n not in tags and os.path.splitext(n)[0] not in tags]
+          print("Nových fotiek na rozpoznanie:", len(todo))
+          if not todo:
+              sys.exit(0)
+
+          NAME = "openai/clip-vit-base-patch32"
+          model = CLIPModel.from_pretrained(NAME).eval()
+          proc = CLIPProcessor.from_pretrained(NAME)
+          texts = ["a photo of " + l[2] for l in LABELS]
+          text_inputs = proc(text=texts, return_tensors="pt", padding=True)
+
+          for n in todo:
+              try:
+                  img = Image.open(os.path.join(FOLDER, n)).convert("RGB")
+                  img.thumbnail((512, 512))
+                  with torch.no_grad():
+                      img_inputs = proc(images=img, return_tensors="pt")
+                      logits = model(**text_inputs, **img_inputs).logits_per_image[0]
+                  order = torch.argsort(logits, descending=True).tolist()
+                  best = float(logits[order[0]])
+                  chosen = [i for i in order[:MAX_TAGS] if float(logits[i]) >= best - MARGIN]
+                  if len(chosen) < MIN_TAGS:
+                      chosen = order[:MIN_TAGS]
+                  words = [LABELS[i][0] + " " + LABELS[i][1] for i in chosen]
+                  words += colors_of(img)
+                  tags[n] = " ".join(words)
+                  print(n, "->", tags[n])
+              except Exception as e:
+                  print("Preskakujem", n, ":", e)
+
+          with open(TAGS_FILE, "w", encoding="utf-8") as f:
+              json.dump(tags, f, ensure_ascii=False, indent=2, sort_keys=True)
+          PY
+
+      - name: Uloženie tags.json do repozitára
+        run: |
+          git config user.name "photo-tagger"
+          git config user.email "actions@github.com"
+          git add tags.json
+          git diff --cached --quiet || (git commit -m "Automatické tagy fotiek" && git push)
+
 
 jobs:
   tag:
