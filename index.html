@@ -137,7 +137,11 @@
         b.setAttribute("aria-label", "Otvoriť fotku " + p.name);
         var img = document.createElement("img");
         img.loading = "lazy";
-        img.src = p.src;
+        img.decoding = "async";
+        // Malý náhľad (rýchle načítanie). Ak by zlyhal, použije sa pôvodná fotka.
+        var abs = new URL(p.src, location.href).href;
+        img.onerror = function () { img.onerror = null; img.src = p.src; };
+        img.src = "https://wsrv.nl/?url=" + encodeURIComponent(abs) + "&w=700&output=webp&q=80";
         img.alt = "Cokoladko Photas – " + p.name.replace(/\.[^.]+$/, "").replace(/[-_]+/g, " ");
         b.appendChild(img);
         b.addEventListener("click", function () { openPhoto(i); });
