@@ -1,0 +1,134 @@
+name: Automatické tagy fotiek
+
+# Spustí sa vždy, keď pridáš alebo zmeníš fotky v priečinku photos.
+# Dá sa spustiť aj ručne: záložka Actions -> Automatické tagy fotiek -> Run workflow.
+on:
+  push:
+    paths:
+      - "photos/**"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  tag:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Uloženie modelu (aby sa nesťahoval zakaždým)
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/huggingface
+          key: hf-clip-vit-b32
+
+      - name: Inštalácia
+        run: |
+          pip install torch --index-url https://download.pytorch.org/whl/cpu
+          pip install transformers pillow
+
+      - name: Rozpoznanie nových fotiek
+        run: |
+          python - <<'PY'
+          import json, os, sys
+          import torch
+          from PIL import Image
+          from transformers import CLIPModel, CLIPProcessor
+
+          Image.MAX_IMAGE_PIXELS = None
+          FOLDER = "photos"
+          TAGS_FILE = "tags.json"
+          EXT = (".jpg", ".jpeg", ".png", ".webp", ".gif", ".avif")
+
+          # (slovenské slovo, anglické slovo, popis pre model)
+          # Sem môžeš pridať ďalšie kategórie, ktoré chceš, aby sa rozpoznávali.
+          LABELS = [
+              ("budova", "building", "a building"),
+              ("architektúra", "architecture", "architecture"),
+              ("mesto", "city", "a city"),
+              ("ulica", "street", "a street"),
+              ("most", "bridge", "a bridge"),
+              ("kostol", "church", "a church"),
+              ("hrad", "castle", "a castle"),
+              ("interiér", "interior", "an indoor room"),
+              ("príroda", "nature", "a natural landscape"),
+              ("hory", "mountains", "mountains"),
+              ("more", "sea beach", "the sea or a beach"),
+              ("jazero", "lake", "a lake"),
+              ("rieka", "river", "a river"),
+              ("les", "forest", "a forest"),
+              ("strom", "tree", "a tree"),
+              ("kvet", "flower", "a flower"),
+              ("obloha", "sky clouds", "sky and clouds"),
+              ("západ slnka", "sunset", "a sunset"),
+              ("noc", "night", "a night scene"),
+              ("sneh", "snow", "snow"),
+              ("človek", "person", "a person"),
+              ("portrét", "portrait", "a portrait of a person"),
+              ("skupina ľudí", "group people", "a group of people"),
+              ("dieťa", "child", "a child"),
+              ("pes", "dog", "a dog"),
+              ("mačka", "cat", "a cat"),
+              ("vták", "bird", "a bird"),
+              ("zviera", "animal", "an animal"),
+              ("auto", "car", "a car"),
+              ("vlak", "train", "a train"),
+              ("jedlo", "food", "food"),
+              ("nápoj", "drink", "a drink"),
+              ("čokoláda", "chocolate", "chocolate"),
+              ("šport", "sport", "sports"),
+              ("koncert", "concert music", "a concert"),
+          ]
+          MAX_TAGS = 4        # najviac toľko kategórií na fotku
+          MIN_PROB = 0.12     # kategória sa pridá, ak ju model pokladá aspoň za takto pravdepodobnú
+
+          tags = {}
+          if os.path.exists(TAGS_FILE):
+              try:
+                  with open(TAGS_FILE, encoding="utf-8") as f:
+                      tags = json.load(f)
+              except Exception as e:
+                  print("tags.json je poškodený, nič neprepisujem:", e)
+                  sys.exit(1)
+
+          todo = [n for n in sorted(os.listdir(FOLDER))
+                  if n.lower().endswith(EXT) and n not in tags and os.path.splitext(n)[0] not in tags]
+          print("Nových fotiek na rozpoznanie:", len(todo))
+          if not todo:
+              sys.exit(0)
+
+          NAME = "openai/clip-vit-base-patch32"
+          model = CLIPModel.from_pretrained(NAME).eval()
+          proc = CLIPProcessor.from_pretrained(NAME)
+          texts = ["a photo of " + l[2] for l in LABELS]
+
+          for n in todo:
+              try:
+                  img = Image.open(os.path.join(FOLDER, n)).convert("RGB")
+                  img.thumbnail((512, 512))
+                  with torch.no_grad():
+                      inputs = proc(text=texts, images=img, return_tensors="pt", padding=True)
+                      probs = model(**inputs).logits_per_image.softmax(dim=1)[0]
+                  order = torch.argsort(probs, descending=True).tolist()
+                  chosen = [i for i in order[:MAX_TAGS] if probs[i] >= MIN_PROB] or order[:1]
+                  tags[n] = " ".join(LABELS[i][0] + " " + LABELS[i][1] for i in chosen)
+                  print(n, "->", tags[n])
+              except Exception as e:
+                  print("Preskakujem", n, ":", e)
+
+          with open(TAGS_FILE, "w", encoding="utf-8") as f:
+              json.dump(tags, f, ensure_ascii=False, indent=2, sort_keys=True)
+          PY
+
+      - name: Uloženie tags.json do repozitára
+        run: |
+          git config user.name "photo-tagger"
+          git config user.email "actions@github.com"
+          git add tags.json
+          git diff --cached --quiet || (git commit -m "Automatické tagy fotiek" && git push)
