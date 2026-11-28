@@ -3,144 +3,321 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#2a130c">
 <title>Chocolate Photos – fotogaléria</title>
 <meta name="description" content="Chocolate Photos (Cokoladko Photas) – fotogaléria, v ktorej si môžeš fotky vyhľadať, pozrieť a stiahnuť v plnej kvalite.">
 <meta property="og:title" content="Chocolate Photos">
 <meta property="og:description" content="Fotogaléria – vyhľadaj, pozri si a stiahni fotky v plnej kvalite.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🍫</text></svg>">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@400;600;800&display=swap" rel="stylesheet">
 <style>
   :root {
-    --bg: #1d1311;
-    --panel: #2a1c18;
-    --line: #4a342d;
-    --text: #f3e9e4;
-    --muted: #b9a79f;
-    --accent: #ff7a8a;
+    --bg: #2a130c;
+    --surface: #39231d;
+    --surface2: #442f29;
+    --line: rgba(255, 255, 255, .10);
+    --text: #f6ece6;
+    --muted: #a99890;
+    --accent: #ff6b81;
+    --accent2: #ffa66b;
+    --radius: 16px;
+    --nav-h: 64px;
   }
   * { box-sizing: border-box; }
-  html { background: var(--bg); -webkit-text-size-adjust: 100%; }
+  html { background: var(--bg); -webkit-text-size-adjust: 100%; scroll-behavior: smooth; }
   body {
-    margin: 0;
-    color: var(--text);
+    margin: 0; min-height: 100vh; color: var(--text);
     font-family: "Bricolage Grotesque", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-    line-height: 1.5;
-    padding-left: env(safe-area-inset-left);
-    padding-right: env(safe-area-inset-right);
+    line-height: 1.55;
+    padding-left: env(safe-area-inset-left); padding-right: env(safe-area-inset-right);
   }
-  .wrap { max-width: 1280px; margin: 0 auto; padding: 0 16px; }
+  [hidden] { display: none !important; }
+  a { color: inherit; }
+  .wrap { max-width: 1320px; margin: 0 auto; padding: 0 16px; }
+  @media (min-width: 640px) { .wrap { padding: 0 28px; } }
 
-  header { padding: 36px 0 20px; }
-  h1 { font-size: clamp(2.2rem, 9vw, 5rem); font-weight: 800; line-height: 1; margin: 0 0 10px; letter-spacing: -0.02em; }
-  header p { margin: 0; color: var(--muted); max-width: 52ch; }
+  /* ---------- horná lišta ---------- */
+  .nav {
+    position: fixed; top: 0; left: 0; right: 0; z-index: 30;
+    height: calc(var(--nav-h) + env(safe-area-inset-top));
+    padding: env(safe-area-inset-top) max(16px, env(safe-area-inset-right)) 0 max(16px, env(safe-area-inset-left));
+    display: flex; align-items: center; justify-content: space-between;
+    background: rgba(42, 19, 12, .78);
+    -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px);
+    border-bottom: 1px solid var(--line);
+  }
+  .brand { display: flex; align-items: center; gap: 10px; font-weight: 800; letter-spacing: -.01em; text-decoration: none; }
+  .brand i { width: 14px; height: 14px; border-radius: 50%; background: linear-gradient(135deg, var(--accent), var(--accent2)); }
+  #menuBtn {
+    width: 44px; height: 44px; padding: 0; border-radius: 50%;
+    background: var(--surface2); border: 1px solid var(--line); cursor: pointer;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px;
+  }
+  #menuBtn span { display: block; width: 18px; height: 2px; background: var(--text); border-radius: 2px; transition: transform .2s, opacity .2s; }
+  #menuBtn[aria-expanded="true"] span:nth-child(1) { transform: translateY(7px) rotate(45deg); }
+  #menuBtn[aria-expanded="true"] span:nth-child(2) { opacity: 0; }
+  #menuBtn[aria-expanded="true"] span:nth-child(3) { transform: translateY(-7px) rotate(-45deg); }
+  #menu {
+    position: fixed; z-index: 31;
+    top: calc(var(--nav-h) + env(safe-area-inset-top) + 6px); right: max(12px, env(safe-area-inset-right));
+    min-width: 220px; padding: 6px; display: none;
+    background: var(--surface2); border: 1px solid var(--line); border-radius: 14px;
+    box-shadow: 0 18px 50px rgba(0, 0, 0, .55);
+  }
+  #menu.open { display: block; animation: pop .16s ease-out; }
+  #menu button, #menu a {
+    display: block; width: 100%; text-align: left; font: inherit; color: var(--text); text-decoration: none;
+    background: none; border: 0; padding: 12px 14px; border-radius: 10px; cursor: pointer;
+  }
+  #menu button:hover, #menu a:hover, #menu button:focus-visible, #menu a:focus-visible { background: rgba(255, 255, 255, .07); outline: none; }
 
+  /* ---------- úvod ---------- */
+  .hero { padding: calc(var(--nav-h) + env(safe-area-inset-top) + 56px) 0 36px; }
+  .hero h1 {
+    font-size: clamp(2.9rem, 12vw, 7rem); font-weight: 800; line-height: .95; letter-spacing: -.035em; margin: 0 0 18px;
+  }
+  .grad { background: linear-gradient(90deg, var(--accent), var(--accent2)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .hero p { margin: 0 0 26px; color: var(--muted); font-size: clamp(1rem, 2.6vw, 1.25rem); max-width: 46ch; }
+  .hero-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+  .hero > * { animation: rise .7s ease-out both; }
+  .hero p { animation-delay: .08s; } .hero-actions { animation-delay: .16s; }
+
+  /* ---------- tlačidlá ---------- */
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+    font: inherit; font-weight: 600; color: var(--text); text-decoration: none; white-space: nowrap;
+    background: var(--surface2); border: 1px solid var(--line);
+    padding: 12px 20px; border-radius: 999px; cursor: pointer;
+    transition: transform .15s ease, background .15s ease;
+  }
+  .btn:hover { background: #523a33; }
+  .btn:active { transform: scale(.97); }
+  .btn.primary { background: linear-gradient(90deg, var(--accent), var(--accent2)); border-color: transparent; color: #2b0f13; }
+  .btn.primary:hover { filter: brightness(1.06); background: linear-gradient(90deg, var(--accent), var(--accent2)); }
+  .btn svg { width: 18px; height: 18px; flex-shrink: 0; }
+  .btn:focus-visible, #grid button:focus-visible, #q:focus-visible, #menuBtn:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+
+  /* ---------- vyhľadávanie ---------- */
   .searchbar {
-    position: sticky; top: 0; z-index: 5;
-    background: var(--bg);
-    padding: 10px 0 14px;
-    padding-top: calc(10px + env(safe-area-inset-top));
+    position: sticky; z-index: 20; top: calc(var(--nav-h) + env(safe-area-inset-top));
+    padding: 12px 0 10px; scroll-margin-top: calc(var(--nav-h) + env(safe-area-inset-top));
+    background: rgba(42, 19, 12, .84);
+    -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px);
   }
-  .searchrow { position: relative; max-width: 560px; }
+  .searchrow { position: relative; max-width: 620px; }
+  .searchrow svg { position: absolute; left: 16px; top: 50%; transform: translateY(-50%); width: 18px; height: 18px; color: var(--muted); pointer-events: none; }
   #q {
     width: 100%; font: inherit; font-size: 16px; /* 16px, aby iPhone nezväčšoval stránku */
-    color: var(--text); background: var(--panel);
-    border: 1px solid var(--line); border-radius: 8px;
-    padding: 12px 44px 12px 14px;
+    color: var(--text); background: var(--surface); border: 1px solid var(--line); border-radius: 999px;
+    padding: 14px 48px 14px 46px;
   }
   #q::placeholder { color: var(--muted); }
-  #q:focus-visible { outline: 3px solid var(--accent); outline-offset: 1px; }
   #clear {
-    position: absolute; right: 4px; top: 50%; transform: translateY(-50%);
+    position: absolute; right: 6px; top: 50%; transform: translateY(-50%);
     width: 40px; height: 40px; border: 0; background: none; color: var(--muted);
-    font-size: 22px; cursor: pointer; display: none;
+    font-size: 24px; cursor: pointer; display: none; border-radius: 50%;
   }
   #clear.show { display: block; }
-  #count { color: var(--muted); font-size: .9rem; margin-top: 8px; min-height: 1.4em; }
+  #count { color: var(--muted); font-size: .9rem; margin: 8px 0 0 6px; min-height: 1.4em; }
 
+  /* ---------- galéria ---------- */
   #status { color: var(--muted); padding: 24px 0; }
-  #grid { columns: 2; column-gap: 10px; padding-bottom: 48px; }
-  @media (min-width: 640px)  { .wrap { padding: 0 24px; } #grid { columns: 3; column-gap: 14px; } }
+  #grid { columns: 2; column-gap: 10px; padding: 8px 0 56px; }
+  @media (min-width: 640px)  { #grid { columns: 3; column-gap: 14px; } }
   @media (min-width: 1100px) { #grid { columns: 4; } }
   #grid button {
-    display: block; width: 100%; padding: 0; margin: 0 0 10px;
-    border: 0; border-radius: 6px; overflow: hidden; background: var(--panel); cursor: zoom-in;
-    break-inside: avoid; min-height: 60px;
+    display: block; width: 100%; padding: 0; margin: 0 0 10px; border: 0; overflow: hidden;
+    background: var(--surface); border-radius: var(--radius); cursor: zoom-in;
+    break-inside: avoid;
+    transition: transform .25s ease, box-shadow .25s ease;
   }
   @media (min-width: 640px) { #grid button { margin-bottom: 14px; } }
-  #grid button[hidden] { display: none; }
-  #grid img { display: block; width: 100%; height: auto; }
-  @media (hover: hover) { #grid button:hover img { opacity: .88; } }
+  #grid button:not(.ready) { min-height: 110px; }
+  #grid button[hidden] { display: none !important; }
+  #grid img { display: block; width: 100%; height: auto; opacity: 0; transition: opacity .5s ease, transform .5s ease; }
+  #grid img.loaded { opacity: 1; }
+  @media (hover: hover) {
+    #grid button:hover { transform: translateY(-3px); box-shadow: 0 14px 34px rgba(0, 0, 0, .5); }
+    #grid button:hover img { transform: scale(1.04); }
+  }
 
-  footer { text-align: center; color: var(--muted); padding: 24px 16px calc(24px + env(safe-area-inset-bottom)); font-size: .9rem; }
+  footer { text-align: center; color: var(--muted); padding: 28px 16px calc(32px + env(safe-area-inset-bottom)); font-size: .92rem; border-top: 1px solid var(--line); }
+  .linklike { font: inherit; color: var(--text); background: none; border: 0; border-bottom: 1px solid var(--line); padding: 0; cursor: pointer; }
+  .linklike:hover { border-color: var(--accent); }
+  footer a { color: var(--text); text-decoration: none; border-bottom: 1px solid var(--line); }
+  footer a:hover { border-color: var(--accent); }
 
+  /* ---------- zväčšená fotka ---------- */
   #lightbox {
-    position: fixed; inset: 0; background: rgba(15, 9, 8, .97);
-    display: none; flex-direction: column; z-index: 10;
+    position: fixed; inset: 0; z-index: 40; display: none; flex-direction: column;
+    background: rgba(12, 7, 6, .94); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
     height: 100vh; height: 100dvh;
   }
-  #lightbox.open { display: flex; }
+  #lightbox.open { display: flex; animation: fade .2s ease-out; }
   #lightbox .bar {
     display: flex; justify-content: space-between; align-items: center; gap: 10px;
-    padding: 10px 12px; padding-top: calc(10px + env(safe-area-inset-top));
+    padding: 10px 14px; padding-top: calc(10px + env(safe-area-inset-top));
   }
   #lightbox .actions { display: flex; gap: 8px; flex-shrink: 0; }
   #lightbox .stage {
-    flex: 1; min-height: 0; position: relative;
-    display: flex; align-items: center; justify-content: center;
-    padding: 0 8px calc(12px + env(safe-area-inset-bottom));
-    touch-action: pan-y;
+    flex: 1; min-height: 0; position: relative; display: flex; align-items: center; justify-content: center;
+    padding: 0 8px calc(14px + env(safe-area-inset-bottom)); touch-action: pan-y;
   }
-  #lightbox .stage img { max-width: 100%; max-height: 100%; object-fit: contain; }
+  #lightbox .stage img { max-width: 100%; max-height: 100%; object-fit: contain; border-radius: 12px; box-shadow: 0 20px 60px rgba(0, 0, 0, .6); }
   #name { color: var(--muted); font-size: .9rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
-  .btn {
-    font: inherit; color: var(--text); background: var(--panel); border: 1px solid var(--line);
-    padding: 10px 14px; border-radius: 6px; cursor: pointer; text-decoration: none; white-space: nowrap;
+  .nav-btn {
+    position: absolute; top: 50%; transform: translateY(-50%);
+    width: 46px; height: 46px; padding: 0; border-radius: 50%; font-size: 1.5rem; line-height: 1;
+    background: rgba(42, 28, 24, .85);
   }
-  .btn.primary { background: var(--accent); border-color: var(--accent); color: #2b0f13; font-weight: 600; }
-  .btn:focus-visible, #grid button:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
-  .nav { position: absolute; top: 50%; transform: translateY(-50%); padding: 14px 12px; font-size: 1.3rem; line-height: 1; background: rgba(42,28,24,.8); }
-  .nav.prev { left: 8px; } .nav.next { right: 8px; }
-  @media (min-width: 900px) { #lightbox .stage { padding-left: 64px; padding-right: 64px; } .nav.prev { left: 12px; } .nav.next { right: 12px; } }
-  @media (max-width: 480px) { .btn { padding: 10px 11px; font-size: .92rem; } #name { display: none; } #lightbox .bar { justify-content: flex-end; } }
+  .nav-btn.prev { left: 8px; } .nav-btn.next { right: 8px; }
+  @media (min-width: 900px) { #lightbox .stage { padding-left: 74px; padding-right: 74px; } .nav-btn.prev { left: 14px; } .nav-btn.next { right: 14px; } }
+  @media (max-width: 480px) { #lightbox .bar { justify-content: flex-end; } #name { display: none; } #lightbox .btn { padding: 11px 15px; font-size: .92rem; } }
+
+  /* ---------- okná O mne / Podporiť ma ---------- */
+  .sheet-bg {
+    position: fixed; inset: 0; z-index: 50; display: none; align-items: center; justify-content: center; padding: 16px;
+    background: rgba(10, 6, 5, .82); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
+  }
+  .sheet-bg.open { display: flex; animation: fade .2s ease-out; }
+  .sheet {
+    position: relative; width: 100%; max-width: 540px; max-height: 90vh; max-height: 90dvh; overflow: auto;
+    background: var(--surface); border: 1px solid var(--line); border-radius: 24px; padding: 32px 26px 26px;
+    box-shadow: 0 30px 80px rgba(0, 0, 0, .6); animation: pop .22s ease-out;
+  }
+  .sheet h2 { margin: 0 0 14px; font-size: 2rem; line-height: 1.05; letter-spacing: -.02em; padding-right: 44px; }
+  .sheet p { margin: 0 0 14px; }
+  .sheet .x { position: absolute; top: 14px; right: 14px; width: 40px; height: 40px; padding: 0; font-size: 1.4rem; line-height: 1; border-radius: 50%; }
+  .stack { display: flex; flex-direction: column; gap: 10px; margin-top: 20px; }
+  .small { color: var(--muted); font-size: .9rem; }
+
+
+  /* ---------- pozadie (čokoládový vzor) ---------- */
+  .bg-art {
+    position: fixed; inset: 0; z-index: -1; pointer-events: none;
+    background: var(--bg) url("background.jpg") center / cover no-repeat;
+  }
+
+  @keyframes rise { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+  @keyframes fade { from { opacity: 0; } to { opacity: 1; } }
+  @keyframes pop { from { opacity: 0; transform: translateY(8px) scale(.98); } to { opacity: 1; transform: none; } }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+  }
 </style>
 </head>
 <body>
 
-<div class="wrap">
-  <header>
-    <h1>Chocolate Photos</h1>
-    <p>Moje fotky. Vyhľadaj, klikni na fotku a stiahni si ju v plnej kvalite.</p>
-  </header>
+<div class="bg-art" aria-hidden="true"></div>
 
-  <div class="searchbar">
+<header class="nav">
+  <a class="brand" href="#top" aria-label="Chocolate Photos – hore"><i></i>Chocolate Photos</a>
+  <button id="menuBtn" type="button" aria-label="Menu" aria-haspopup="true" aria-expanded="false">
+    <span></span><span></span><span></span>
+  </button>
+</header>
+<nav id="menu" aria-label="Menu">
+  <button type="button" data-open="about" data-i18n="menuAbout">O mne</button>
+  <button type="button" data-open="contact" data-i18n="menuContact">Kontakt</button>
+  <button type="button" data-open="support" data-i18n="menuSupport">Podporiť ma ☕</button>
+  <button type="button" id="langBtn"></button>
+</nav>
+
+<div class="wrap" id="top">
+  <section class="hero">
+    <h1>Chocolate<br><span class="grad">Photos</span></h1>
+    <p data-i18n="heroP">Moje fotky. Vyhľadaj, klikni na fotku a stiahni si ju v plnej kvalite, úplne zadarmo.</p>
+    <div class="hero-actions">
+      <a class="btn primary" href="#galeria" data-i18n="heroBtn">Pozrieť fotky</a>
+    </div>
+  </section>
+</div>
+
+<div class="searchbar" id="galeria">
+  <div class="wrap">
     <div class="searchrow">
-      <input id="q" type="search" inputmode="search" autocomplete="off" placeholder="Hľadaj fotky, napr. budova, more, západ…" aria-label="Hľadať fotky">
-      <button id="clear" type="button" aria-label="Vymazať hľadanie">×</button>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+      <input id="q" type="search" inputmode="search" autocomplete="off" placeholder="Hľadaj: budova, modrá, more…" aria-label="Hľadať fotky" data-i18n-ph="ph" data-i18n-aria="searchAria">
+      <button id="clear" type="button" aria-label="Vymazať hľadanie" data-i18n-aria="clearAria">×</button>
     </div>
     <div id="count" aria-live="polite"></div>
   </div>
+</div>
 
+<div class="wrap">
   <main>
-    <div id="status">Načítavam fotky…</div>
+    <div id="status" data-i18n="loading">Načítavam fotky…</div>
     <div id="grid"></div>
   </main>
 </div>
 
-<footer>© Chocolate Photos · Cokoladko Photas</footer>
+<footer>
+  © Chocolate Photos · Cokoladko Photas ·
+  <button type="button" class="linklike" data-open="contact" data-i18n="menuContact">Kontakt</button>
+</footer>
+
+<!-- O MNE: text môžeš kedykoľvek upraviť -->
+<div class="sheet-bg" id="sheet-about" role="dialog" aria-modal="true" aria-labelledby="about-title">
+  <div class="sheet">
+    <button class="btn x" type="button" data-close aria-label="Zavrieť" data-i18n-aria="closeAria">×</button>
+    <h2 id="about-title" data-i18n="menuAbout">O mne</h2>
+    <p data-i18n="aboutP1">Ahoj! Som 15-ročný chlapec, ktorého baví fotenie a tvorba videí. Je to môj veľký sen a každý deň sa v tom snažím zlepšovať.</p>
+    <p data-i18n="aboutP2">Na tejto stránke nájdeš moje fotky. Môžeš si ich zadarmo pozrieť a stiahnuť v plnej kvalite.</p>
+    <div class="stack">
+      <button class="btn primary" type="button" data-open="contact" data-i18n="menuContact">Kontakt</button>
+    </div>
+  </div>
+</div>
+
+<!-- KONTAKT -->
+<div class="sheet-bg" id="sheet-contact" role="dialog" aria-modal="true" aria-labelledby="contact-title">
+  <div class="sheet">
+    <button class="btn x" type="button" data-close aria-label="Zavrieť" data-i18n-aria="closeAria">×</button>
+    <h2 id="contact-title" data-i18n="menuContact">Kontakt</h2>
+    <p data-i18n="contactP">Máš otázku alebo sa ti páčia moje fotky? Napíš mi, alebo ma nájdeš na Instagrame.</p>
+    <div class="stack">
+      <a class="btn primary" id="emailLink" href="#">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg>
+        <span id="emailText"></span>
+      </a>
+      <button class="btn" id="copyEmail" type="button" data-i18n="copyEmail">Kopírovať e-mail</button>
+      <a class="btn" href="https://www.instagram.com/cokoladok/" target="_blank" rel="noopener noreferrer">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="1" fill="currentColor" stroke="none"/></svg>
+        Instagram
+      </a>
+    </div>
+  </div>
+</div>
+
+<!-- PODPORIŤ MA: v odkazoch nahraď TVOJE_MENO. Odkaz s TVOJE_MENO sa na stránke nezobrazí. -->
+<div class="sheet-bg" id="sheet-support" role="dialog" aria-modal="true" aria-labelledby="support-title">
+  <div class="sheet">
+    <button class="btn x" type="button" data-close aria-label="Zavrieť" data-i18n-aria="closeAria">×</button>
+    <h2 id="support-title" data-i18n="supportTitle">Podporiť ma</h2>
+    <p data-i18n="supportP">Ak sa ti moje fotky páčia, môžeš ma podporiť malým príspevkom. Veľmi mi to pomôže, ďakujem!</p>
+    <div class="stack">
+      <a class="btn primary" data-support href="https://ko-fi.com/TVOJE_MENO" target="_blank" rel="noopener" data-i18n="supportKofi">☕ Kúpiť mi kávu (Ko-fi)</a>
+      <a class="btn" data-support href="https://www.buymeacoffee.com/TVOJE_MENO" target="_blank" rel="noopener">Buy Me a Coffee</a>
+      <a class="btn" data-support href="https://www.paypal.me/TVOJE_MENO" target="_blank" rel="noopener">PayPal</a>
+    </div>
+    <p class="small" id="support-soon" data-i18n="supportSoon" hidden>Možnosť podpory sa ešte pripravuje.</p>
+  </div>
+</div>
 
 <div id="lightbox" role="dialog" aria-modal="true" aria-label="Fotka">
   <div class="bar">
     <span id="name"></span>
     <span class="actions">
-      <a id="download" class="btn primary" download>Stiahnuť v plnej kvalite</a>
-      <button id="close" class="btn" type="button">Zavrieť</button>
+      <a id="download" class="btn primary" download data-i18n="download">Stiahnuť v plnej kvalite</a>
+      <button id="close" class="btn" type="button" data-i18n="close">Zavrieť</button>
     </span>
   </div>
   <div class="stage">
     <img id="big" alt="">
-    <button class="btn nav prev" id="prev" type="button" aria-label="Predošlá">‹</button>
-    <button class="btn nav next" id="next" type="button" aria-label="Ďalšia">›</button>
+    <button class="btn nav-btn prev" id="prev" type="button" aria-label="Predošlá" data-i18n-aria="prevAria">‹</button>
+    <button class="btn nav-btn next" id="next" type="button" aria-label="Ďalšia" data-i18n-aria="nextAria">›</button>
   </div>
 </div>
 
@@ -156,13 +333,105 @@
   var photos = [];   // všetky fotky
   var shown = [];    // práve zobrazené (po vyhľadávaní)
   var current = 0;   // poradie vo "shown"
-  var tags = {};     // voliteľné kľúčové slová z tags.json
+  var tags = {};     // kľúčové slová z tags.json (vytvára ich automatika)
 
   var grid = document.getElementById("grid");
   var statusEl = document.getElementById("status");
   var qEl = document.getElementById("q");
   var clearEl = document.getElementById("clear");
   var countEl = document.getElementById("count");
+
+  // --- Jazyk: slovensky (a česky) pre návštevníkov zo SK/CZ, inak anglicky (US) ---
+  var T = {
+    sk: {
+      pageTitle: "Chocolate Photos – fotogaléria",
+      metaDesc: "Chocolate Photos (Cokoladko Photas) – fotogaléria, v ktorej si môžeš fotky vyhľadať, pozrieť a stiahnuť v plnej kvalite.",
+      menuAbout: "O mne", menuContact: "Kontakt", menuSupport: "Podporiť ma ☕",
+      contactP: "Máš otázku alebo sa ti páčia moje fotky? Napíš mi, alebo ma nájdeš na Instagrame.",
+      copyEmail: "Kopírovať e-mail", copied: "Skopírované ✓",
+      heroP: "Moje fotky. Vyhľadaj, klikni na fotku a stiahni si ju v plnej kvalite, úplne zadarmo.",
+      heroBtn: "Pozrieť fotky",
+      ph: "Hľadaj: budova, modrá, more…", searchAria: "Hľadať fotky", clearAria: "Vymazať hľadanie",
+      loading: "Načítavam fotky…",
+      noConfig: "Chýba nastavenie GH_USER a GH_REPO v súbore index.html.",
+      noPhotos: "Zatiaľ tu nie sú žiadne fotky.",
+      loadFail: "Fotky sa nepodarilo načítať. Skús stránku obnoviť.",
+      countAll: function (n) { return n === 1 ? "1 fotka" : (n >= 2 && n <= 4 ? n + " fotky" : n + " fotiek"); },
+      countFound: function (n) { return "Nájdené fotky: " + n; },
+      none: "Nič sa nenašlo. Skús iné slovo.",
+      openPhoto: "Otvoriť fotku",
+      download: "Stiahnuť v plnej kvalite", close: "Zavrieť", closeAria: "Zavrieť", prevAria: "Predošlá", nextAria: "Ďalšia",
+      aboutP1: "Ahoj! Som 15-ročný chlapec, ktorého baví fotenie a tvorba videí. Je to môj veľký sen a každý deň sa v tom snažím zlepšovať.",
+      aboutP2: "Na tejto stránke nájdeš moje fotky. Môžeš si ich zadarmo pozrieť a stiahnuť v plnej kvalite.",
+      aboutInsta: "Nájdeš ma na Instagrame",
+      supportTitle: "Podporiť ma",
+      supportP: "Ak sa ti moje fotky páčia, môžeš ma podporiť malým príspevkom. Veľmi mi to pomôže, ďakujem!",
+      supportKofi: "☕ Kúpiť mi kávu (Ko-fi)",
+      supportSoon: "Možnosť podpory sa ešte pripravuje.",
+      langBtn: "🌐 English"
+    },
+    en: {
+      pageTitle: "Chocolate Photos – photo gallery",
+      metaDesc: "Chocolate Photos (Cokoladko Photas) – a photo gallery where you can search, view, and download photos in full quality.",
+      menuAbout: "About me", menuContact: "Contact", menuSupport: "Support me ☕",
+      contactP: "Have a question, or like my photos? Write to me or find me on Instagram.",
+      copyEmail: "Copy email", copied: "Copied ✓",
+      heroP: "My photos. Search, tap a photo, and download it in full quality, completely free.",
+      heroBtn: "Browse photos",
+      ph: "Search: building, blue, sea…", searchAria: "Search photos", clearAria: "Clear search",
+      loading: "Loading photos…",
+      noConfig: "GH_USER and GH_REPO are missing in index.html.",
+      noPhotos: "There are no photos here yet.",
+      loadFail: "Couldn't load the photos. Try refreshing the page.",
+      countAll: function (n) { return n === 1 ? "1 photo" : n + " photos"; },
+      countFound: function (n) { return n === 1 ? "1 photo found" : n + " photos found"; },
+      none: "Nothing found. Try a different word.",
+      openPhoto: "Open photo",
+      download: "Download full quality", close: "Close", closeAria: "Close", prevAria: "Previous", nextAria: "Next",
+      aboutP1: "Hi! I'm a 15-year-old boy who loves photography and making videos. It's my big dream, and I try to get better at it every day.",
+      aboutP2: "You'll find my photos on this site. You can view them and download them in full quality for free.",
+      aboutInsta: "Find me on Instagram",
+      supportTitle: "Support me",
+      supportP: "If you like my photos, you can support me with a small tip. It means a lot, thank you!",
+      supportKofi: "☕ Buy me a coffee (Ko-fi)",
+      supportSoon: "Support options are coming soon.",
+      langBtn: "🌐 Slovenčina"
+    }
+  };
+
+  var lang = "en";
+  (function () {
+    var saved = null;
+    try { saved = localStorage.getItem("lang"); } catch (e) {}
+    if (saved === "sk" || saved === "en") { lang = saved; return; }
+    var first = String((navigator.languages && navigator.languages[0]) || navigator.language || "en").toLowerCase();
+    if (/^(sk|cs)/.test(first)) lang = "sk";   // slovensky pre Slovensko a Česko, inak anglicky
+  })();
+
+  function t(key, n) {
+    var v = (T[lang] && T[lang][key] !== undefined) ? T[lang][key] : T.en[key];
+    return typeof v === "function" ? v(n) : v;
+  }
+  function setStatus(key) { statusEl.setAttribute("data-i18n", key); statusEl.textContent = t(key); }
+
+  var langBtn = document.getElementById("langBtn");
+  function applyLang() {
+    document.documentElement.lang = lang;
+    document.title = t("pageTitle");
+    var md = document.querySelector('meta[name="description"]');
+    if (md) md.setAttribute("content", t("metaDesc"));
+    document.querySelectorAll("[data-i18n]").forEach(function (el) { el.textContent = t(el.getAttribute("data-i18n")); });
+    document.querySelectorAll("[data-i18n-ph]").forEach(function (el) { el.setAttribute("placeholder", t(el.getAttribute("data-i18n-ph"))); });
+    document.querySelectorAll("[data-i18n-aria]").forEach(function (el) { el.setAttribute("aria-label", t(el.getAttribute("data-i18n-aria"))); });
+    langBtn.textContent = t("langBtn");
+    photos.forEach(function (p) { if (p.el) p.el.setAttribute("aria-label", t("openPhoto") + " " + p.label); });
+    applyFilter();
+  }
+  function setLang(l) {
+    lang = l;
+    try { localStorage.setItem("lang", l); } catch (e) {}
+    applyLang();
+  }
 
   function detectRepo() {
     if (typeof GH_USER !== "undefined" && typeof GH_REPO !== "undefined") return { user: GH_USER, repo: GH_REPO };
@@ -203,11 +472,11 @@
       if (ok) shown.push(p);
     });
     if (!query.trim()) {
-      countEl.textContent = photos.length ? photos.length + " fotiek" : "";
+      countEl.textContent = photos.length ? t("countAll", photos.length) : "";
     } else if (shown.length) {
-      countEl.textContent = "Nájdené fotky: " + shown.length;
+      countEl.textContent = t("countFound", shown.length);
     } else {
-      countEl.textContent = "Nič sa nenašlo. Skús iné slovo.";
+      countEl.textContent = t("none");
     }
   }
 
@@ -221,7 +490,7 @@
   async function loadPhotos() {
     var info = detectRepo();
     if (!info) {
-      statusEl.textContent = "Chýba nastavenie GH_USER a GH_REPO v súbore index.html.";
+      setStatus("noConfig");
       return;
     }
     try {
@@ -242,20 +511,22 @@
                         hay: " " + clean(base + " " + (Array.isArray(extra) ? extra.join(" ") : extra))
                       };
                     });
-      if (!photos.length) { statusEl.textContent = "Zatiaľ tu nie sú žiadne fotky."; return; }
+      if (!photos.length) { setStatus("noPhotos"); return; }
       statusEl.remove();
       photos.forEach(function (p) {
         var b = document.createElement("button");
         b.type = "button";
-        b.setAttribute("aria-label", "Otvoriť fotku " + p.label);
+        b.setAttribute("aria-label", t("openPhoto") + " " + p.label);
         var img = document.createElement("img");
         img.loading = "lazy";
         img.decoding = "async";
+        img.alt = "Chocolate Photos – " + p.label;
+        img.addEventListener("load", function () { img.classList.add("loaded"); b.classList.add("ready"); });
         // Malý náhľad (rýchle načítanie). Ak by zlyhal, použije sa pôvodná fotka.
         var abs = new URL(p.src, location.href).href;
         img.onerror = function () { img.onerror = null; img.src = p.src; };
         img.src = "https://wsrv.nl/?url=" + encodeURIComponent(abs) + "&w=700&output=webp&q=80";
-        img.alt = "Chocolate Photos – " + p.label;
+        if (img.complete && img.naturalWidth) { img.classList.add("loaded"); b.classList.add("ready"); }
         b.appendChild(img);
         b.addEventListener("click", function () { openPhoto(p); });
         p.el = b;
@@ -263,7 +534,7 @@
       });
       applyFilter();
     } catch (e) {
-      statusEl.textContent = "Fotky sa nepodarilo načítať. Skús stránku obnoviť.";
+      setStatus("loadFail");
     }
   }
 
@@ -315,6 +586,66 @@
     if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy)) step(dx < 0 ? 1 : -1);
   }, { passive: true });
 
+  // --- Menu (tri čiarky), O mne, Podporiť ma ---
+  var menuBtn = document.getElementById("menuBtn");
+  var menu = document.getElementById("menu");
+  var sheetBgs = document.querySelectorAll(".sheet-bg");
+
+  function closeMenu() {
+    menu.classList.remove("open");
+    menuBtn.setAttribute("aria-expanded", "false");
+  }
+  function closeSheets() {
+    sheetBgs.forEach(function (s) { s.classList.remove("open"); });
+    if (!lb.classList.contains("open")) document.body.style.overflow = "";
+  }
+  function openSheet(name) {
+    closeMenu();
+    sheetBgs.forEach(function (s) { s.classList.toggle("open", s.id === "sheet-" + name); });
+    document.body.style.overflow = "hidden";
+  }
+
+  menuBtn.addEventListener("click", function (e) {
+    e.stopPropagation();
+    var open = menu.classList.toggle("open");
+    menuBtn.setAttribute("aria-expanded", open ? "true" : "false");
+  });
+  langBtn.addEventListener("click", function () { setLang(lang === "sk" ? "en" : "sk"); closeMenu(); });
+  document.querySelectorAll("[data-open]").forEach(function (b) {
+    b.addEventListener("click", function () { openSheet(b.getAttribute("data-open")); });
+  });
+  document.addEventListener("click", function (e) {
+    if (!menu.contains(e.target) && !menuBtn.contains(e.target)) closeMenu();
+  });
+  sheetBgs.forEach(function (bg) {
+    bg.addEventListener("click", function (e) { if (e.target === bg) closeSheets(); });
+    bg.querySelectorAll("[data-close]").forEach(function (b) { b.addEventListener("click", closeSheets); });
+  });
+  document.addEventListener("keydown", function (e) {
+    if (e.key === "Escape") { closeMenu(); closeSheets(); }
+  });
+
+  // --- Kontakt: e-mail sa skladá až v prehliadači ---
+  var EMAIL = ["cokoladkophotos", "gmail.com"].join("@");
+  document.getElementById("emailLink").href = "mailto:" + EMAIL;
+  document.getElementById("emailText").textContent = EMAIL;
+  var copyBtn = document.getElementById("copyEmail");
+  if (!(navigator.clipboard && navigator.clipboard.writeText)) copyBtn.hidden = true;
+  copyBtn.addEventListener("click", function () {
+    navigator.clipboard.writeText(EMAIL).then(function () {
+      copyBtn.textContent = t("copied");
+      setTimeout(function () { copyBtn.textContent = t("copyEmail"); }, 1600);
+    }, function () {});
+  });
+
+  // Odkazy na podporu, v ktorých ostalo TVOJE_MENO, sa nezobrazia
+  var configured = 0;
+  document.querySelectorAll("[data-support]").forEach(function (a) {
+    if (a.getAttribute("href").indexOf("TVOJE_MENO") > -1) { a.hidden = true; } else { configured++; }
+  });
+  document.getElementById("support-soon").hidden = configured > 0;
+
+  applyLang();
   loadPhotos();
 </script>
 </body>
