@@ -156,7 +156,8 @@
   }
   #lightbox .actions { display: flex; gap: 8px; flex-shrink: 0; }
   #lightbox .stage { flex: 1; min-height: 0; padding: 0 8px 8px; touch-action: pan-y; }
-  #lightbox .stage img { display: block; width: 100%; height: 100%; object-fit: contain; }
+  #lightbox .stage img { display: block; width: 100%; height: 100%; object-fit: contain; transition: filter .45s ease; }
+  #lightbox .stage img.lowres { filter: blur(6px); }   /* kým sa dotiahne ostrejšia verzia */
   #name { color: var(--muted); font-size: .9rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
   #similar { flex: 0 0 auto; padding: 6px var(--pad) calc(14px + env(safe-area-inset-bottom)); border-top: 1px solid var(--line); }
   #similar h3 { margin: 6px 0 8px; font-size: .85rem; font-weight: 600; color: var(--muted); }
@@ -772,9 +773,40 @@
     });
     simRow.scrollLeft = 0;
   }
+  // Postupné načítanie: hneď sa ukáže malý náhľad (už je v pamäti z galérie),
+  // potom stredná kvalita a nakoniec pôvodná fotka v plnej kvalite.
+  var loadToken = 0;
+  function thumbUrl(p, w) {
+    return "https://wsrv.nl/?url=" + encodeURIComponent(new URL(p.src, location.href).href) + "&w=" + w + "&output=webp&q=80";
+  }
+  function slowConnection() {
+    var c = navigator.connection;
+    return !!(c && (c.saveData || /^(slow-2g|2g|3g)$/.test(c.effectiveType || "")));
+  }
+  function progressiveLoad(p, token) {
+    var level = 1;
+    function preload(url, lvl) {
+      var im = new Image();
+      im.onload = function () {
+        var ready = im.decode ? im.decode().catch(function () {}) : Promise.resolve();
+        ready.then(function () {
+          if (token !== loadToken || lvl <= level) return;   // medzitým sa otvorila iná fotka alebo už máme lepšiu verziu
+          level = lvl; big.src = url; big.classList.remove("lowres");
+        });
+      };
+      im.src = url;
+    }
+    var gridImg = p.el && p.el.querySelector("img");
+    var first = gridImg && gridImg.complete && gridImg.naturalWidth ? gridImg.currentSrc : thumbUrl(p, 700);
+    big.classList.add("lowres");
+    big.onerror = function () { big.onerror = null; big.src = p.src; big.classList.remove("lowres"); level = 3; };
+    big.src = first;
+    preload(thumbUrl(p, 1600), 2);
+    if (!slowConnection()) preload(p.src, 3);
+  }
   function showPhoto() {
     cur = lbList[lbIdx];
-    big.src = cur.src;
+    progressiveLoad(cur, ++loadToken);
     big.alt = cur.label;
     dl.href = cur.src;
     dl.setAttribute("download", cur.name);
@@ -789,7 +821,7 @@
     lockScroll();
     showPhoto();
   }
-  function closePhoto() { lb.classList.remove("open"); lockScroll(); }
+  function closePhoto() { loadToken++; lb.classList.remove("open"); lockScroll(); }
   function step(d) {
     if (lbList.length < 2) return;
     lbIdx = (lbIdx + d + lbList.length) % lbList.length;
