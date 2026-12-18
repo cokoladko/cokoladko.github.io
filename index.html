@@ -155,9 +155,19 @@
     padding: 10px var(--pad); padding-top: calc(10px + env(safe-area-inset-top));
   }
   #lightbox .actions { display: flex; gap: 8px; flex-shrink: 0; }
-  #lightbox .stage { flex: 1; min-height: 0; padding: 0 8px 8px; touch-action: pan-y; }
+  #lightbox .stage { flex: 1; min-height: 0; padding: 0 8px 8px; touch-action: pan-y; position: relative; }
   #lightbox .stage img { display: block; width: 100%; height: 100%; object-fit: contain; transition: filter .45s ease; }
   #lightbox .stage img.lowres { filter: blur(6px); }   /* kým sa dotiahne ostrejšia verzia */
+  .load-status {
+    position: absolute; left: 50%; bottom: 18px; transform: translateX(-50%); z-index: 3; max-width: calc(100% - 24px);
+    display: flex; align-items: center; gap: 10px; padding: 9px 16px; border-radius: 999px; pointer-events: none;
+    background: rgba(20, 9, 5, .84); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
+    border: 1px solid var(--line); color: var(--text); font-size: .9rem; font-weight: 600; white-space: normal; text-align: center;
+  }
+  .load-status .spin { width: 16px; height: 16px; flex-shrink: 0; border-radius: 50%; border: 2.5px solid rgba(255, 255, 255, .25); border-top-color: var(--accent2); animation: spin .8s linear infinite; }
+  .load-status[data-state="done"] .spin, .load-status[data-state="preview"] .spin { display: none; }
+  .load-status[data-state="done"] { color: #8be28b; }
+  @keyframes spin { to { transform: rotate(360deg); } }
   #name { color: var(--muted); font-size: .9rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
   #similar { flex: 0 0 auto; padding: 6px var(--pad) calc(14px + env(safe-area-inset-bottom)); border-top: 1px solid var(--line); }
   #similar h3 { margin: 6px 0 8px; font-size: .85rem; font-weight: 600; color: var(--muted); }
@@ -393,7 +403,10 @@
       <button id="close" class="btn" type="button" data-i18n="close">Zavrieť</button>
     </span>
   </div>
-  <div class="stage"><img id="big" alt=""></div>
+  <div class="stage">
+    <img id="big" alt="">
+    <div class="load-status" id="loadStatus" role="status" aria-live="polite" data-state="loading" hidden><span class="spin" aria-hidden="true"></span><span id="loadText"></span></div>
+  </div>
   <div id="similar" hidden>
     <h3 data-i18n="similar">Podobné fotky</h3>
     <div class="sim-row" id="simRow"></div>
@@ -443,6 +456,7 @@
       openPhoto: "Otvoriť fotku",
       download: "Stiahnuť v plnej kvalite", close: "Zavrieť", closeAria: "Zavrieť", backAria: "Späť",
       similar: "Podobné fotky",
+      lqLoading: "Načítava sa plná kvalita…", lqDone: "Plná kvalita ✓", lqPreview: "Zobrazený je zmenšený náhľad. Plnú kvalitu získaš stiahnutím.",
       aboutP1: "Ahoj! Som 15-ročný chlapec, ktorého baví fotenie a tvorba videí. Je to môj veľký sen a každý deň sa v tom snažím zlepšovať.",
       aboutP2: "Na tejto stránke nájdeš moje fotky. Môžeš si ich zadarmo pozrieť a stiahnuť v plnej kvalite.",
       contactP: "Máš otázku alebo sa ti páčia moje fotky? Napíš mi, alebo ma nájdeš na Instagrame.",
@@ -470,6 +484,7 @@
       openPhoto: "Open photo",
       download: "Download full quality", close: "Close", closeAria: "Close", backAria: "Back",
       similar: "Similar photos",
+      lqLoading: "Loading full quality…", lqDone: "Full quality ✓", lqPreview: "Showing a reduced preview. Download it for full quality.",
       aboutP1: "Hi! I'm a 15-year-old boy who loves photography and making videos. It's my big dream, and I try to get better at it every day.",
       aboutP2: "You'll find my photos on this site. You can view them and download them in full quality for free.",
       contactP: "Have a question, or like my photos? Write to me or find me on Instagram.",
@@ -773,9 +788,18 @@
     });
     simRow.scrollLeft = 0;
   }
-  // Postupné načítanie: hneď sa ukáže malý náhľad (už je v pamäti z galérie),
-  // potom stredná kvalita a nakoniec pôvodná fotka v plnej kvalite.
-  var loadToken = 0;
+  // Postupné načítanie: hneď sa ukáže malý rozmazaný náhľad (už je v pamäti z galérie),
+  // potom stredná kvalita a nakoniec pôvodná fotka. Stav je stále viditeľný dole na fotke.
+  var loadToken = 0, loadCtrl = null, blobUrl = null, statusTimer = null;
+  var loadStatus = document.getElementById("loadStatus"), loadText = document.getElementById("loadText");
+  function setLoadStatus(state, pct) {
+    clearTimeout(statusTimer);
+    loadStatus.hidden = false;
+    loadStatus.setAttribute("data-state", state);
+    var key = state === "loading" ? "lqLoading" : (state === "done" ? "lqDone" : "lqPreview");
+    loadText.textContent = t(key) + (state === "loading" && pct ? " " + pct + " %" : "");
+    if (state === "done") statusTimer = setTimeout(function () { loadStatus.hidden = true; }, 1800);
+  }
   function thumbUrl(p, w) {
     return "https://wsrv.nl/?url=" + encodeURIComponent(new URL(p.src, location.href).href) + "&w=" + w + "&output=webp&q=80";
   }
@@ -783,26 +807,67 @@
     var c = navigator.connection;
     return !!(c && (c.saveData || /^(slow-2g|2g|3g)$/.test(c.effectiveType || "")));
   }
+  // stiahne pôvodnú fotku a hlási, koľko percent je hotových
+  function fetchOriginal(url, signal, onProgress) {
+    return fetch(url, { signal: signal }).then(function (res) {
+      if (!res.ok) throw new Error(res.status);
+      var total = parseInt(res.headers.get("content-length") || "0", 10);
+      var type = res.headers.get("content-type") || "image/jpeg";
+      if (!res.body || !res.body.getReader) return res.blob();
+      var reader = res.body.getReader(), chunks = [], got = 0, last = 0;
+      function pump() {
+        return reader.read().then(function (r) {
+          if (r.done) return new Blob(chunks, { type: type });
+          chunks.push(r.value); got += r.value.length;
+          var now = Date.now();
+          if (total && now - last > 80) { last = now; onProgress(Math.min(99, Math.round(got / total * 100))); }
+          return pump();
+        });
+      }
+      return pump();
+    });
+  }
   function progressiveLoad(p, token) {
-    var level = 1;
-    function preload(url, lvl) {
+    if (loadCtrl) loadCtrl.abort();
+    var ctrl = loadCtrl = ("AbortController" in window) ? new AbortController() : null;
+    if (blobUrl) { URL.revokeObjectURL(blobUrl); blobUrl = null; }
+    var level = 1, skipOriginal = slowConnection();
+    function show(url, lvl) {
       var im = new Image();
       im.onload = function () {
         var ready = im.decode ? im.decode().catch(function () {}) : Promise.resolve();
         ready.then(function () {
           if (token !== loadToken || lvl <= level) return;   // medzitým sa otvorila iná fotka alebo už máme lepšiu verziu
           level = lvl; big.src = url; big.classList.remove("lowres");
+          if (lvl === 3) setLoadStatus("done");
+          else if (skipOriginal) setLoadStatus("preview");
         });
       };
+      im.onerror = function () { if (token === loadToken && lvl === 3) setLoadStatus("preview"); };
       im.src = url;
     }
     var gridImg = p.el && p.el.querySelector("img");
     var first = gridImg && gridImg.complete && gridImg.naturalWidth ? gridImg.currentSrc : thumbUrl(p, 700);
     big.classList.add("lowres");
-    big.onerror = function () { big.onerror = null; big.src = p.src; big.classList.remove("lowres"); level = 3; };
+    big.onerror = function () {   // ak by náhľad zlyhal, ukáž rovno pôvodnú fotku
+      big.onerror = null; big.src = p.src; big.classList.remove("lowres"); level = 3;
+      big.onload = function () { big.onload = null; if (token === loadToken) setLoadStatus("done"); };
+    };
     big.src = first;
-    preload(thumbUrl(p, 1600), 2);
-    if (!slowConnection()) preload(p.src, 3);
+    setLoadStatus("loading");
+    show(thumbUrl(p, 1600), 2);
+    if (!skipOriginal) {
+      fetchOriginal(p.src, ctrl && ctrl.signal, function (pct) { if (token === loadToken) setLoadStatus("loading", pct); })
+        .then(function (blob) {
+          if (token !== loadToken) return;
+          blobUrl = URL.createObjectURL(blob);
+          show(blobUrl, 3);
+        })
+        .catch(function (e) {
+          if (token !== loadToken || (e && e.name === "AbortError")) return;
+          show(p.src, 3);   // záložný postup bez percent
+        });
+    }
   }
   function showPhoto() {
     cur = lbList[lbIdx];
@@ -817,11 +882,29 @@
   function openPhoto(p, list) {
     lbList = list && list.length ? list : [p];
     lbIdx = Math.max(0, lbList.indexOf(p));
+    if (!lb.classList.contains("open")) {
+      lbScroll = window.scrollY;
+      // tlačidlo "späť" v telefóne/prehliadači fotku len zavrie a nevyhodí ťa zo stránky
+      try { history.pushState({ lightbox: true }, ""); lbHistory = true; } catch (e) { lbHistory = false; }
+    }
     lb.classList.add("open");
     lockScroll();
     showPhoto();
   }
-  function closePhoto() { loadToken++; lb.classList.remove("open"); lockScroll(); }
+  var lbHistory = false, lbScroll = 0, pageScroll = 0;
+  try { history.scrollRestoration = "manual"; } catch (e) {}
+  function hideLightbox() {
+    lbHistory = false;
+    loadToken++; if (loadCtrl) loadCtrl.abort();
+    loadStatus.hidden = true;
+    lb.classList.remove("open");
+    lockScroll();
+    window.scrollTo(0, lbScroll);   // späť presne tam, kde si bol pred otvorením fotky
+  }
+  function closePhoto() {
+    if (lbHistory) history.back();   // vráti o krok späť a popstate fotku zavrie
+    else hideLightbox();
+  }
   function step(d) {
     if (lbList.length < 2) return;
     lbIdx = (lbIdx + d + lbList.length) % lbList.length;
@@ -853,7 +936,11 @@
       if (is) b.setAttribute("aria-current", "true"); else b.removeAttribute("aria-current");
     });
   }
+  function anyPageOpen() {
+    return Array.prototype.some.call(pages, function (s) { return s.classList.contains("open"); });
+  }
   function showPage(name) {
+    if (!anyPageOpen()) pageScroll = window.scrollY;
     pages.forEach(function (s) { s.classList.toggle("open", s.id === "sheet-" + name); s.scrollTop = 0; });
     markCurrent(name);
     document.body.classList.add("page-open");
@@ -902,8 +989,10 @@
 
   // tlačidlo "späť" v prehliadači / telefóne a odkazy typu ...github.io/#contact
   window.addEventListener("popstate", function () {
+    if (lb.classList.contains("open")) { hideLightbox(); return; }   // späť = zavri fotku
     var h = location.hash.slice(1);
-    if (PAGE_NAMES.indexOf(h) > -1) showPage(h); else hidePages();
+    if (PAGE_NAMES.indexOf(h) > -1) showPage(h);
+    else { var wasPage = anyPageOpen(); hidePages(); if (wasPage) window.scrollTo(0, pageScroll); }
   });
 
   document.addEventListener("keydown", function (e) {
