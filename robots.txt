@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://cokoladko.github.io/sitemap.xml
